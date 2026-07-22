@@ -6,7 +6,17 @@ from typing import Any
 from prompttest.types import Assertion, AssertionResult, AssertionType
 
 
+_custom_checkers: dict[str, Any] = {}
+
+
+def register_assertion(name: str, checker_fn) -> None:
+    _custom_checkers[name] = checker_fn
+
+
 def check_assertion(assertion: Assertion, response: str) -> AssertionResult:
+    if assertion.type == AssertionType.CUSTOM:
+        return _check_custom(assertion, response)
+
     checkers = {
         AssertionType.EXACT: _check_exact,
         AssertionType.CONTAINS: _check_contains,
@@ -263,6 +273,42 @@ def _get_sentiment_model():
         from transformers import pipeline as hf_pipeline
         _sentiment_model_cache = hf_pipeline("sentiment-analysis")
     return _sentiment_model_cache
+
+
+def _check_custom(assertion: Assertion, response: str) -> AssertionResult:
+    value = assertion.value
+    if isinstance(value, dict):
+        fn_name = value.get("function", value.get("name"))
+    elif isinstance(value, str):
+        fn_name = value
+    else:
+        fn_name = None
+
+    if fn_name is None or fn_name not in _custom_checkers:
+        return AssertionResult(
+            assertion=assertion,
+            passed=False,
+            actual=None,
+            message=f"custom assertion not registered: {fn_name!r}",
+        )
+
+    checker_fn = _custom_checkers[fn_name]
+    try:
+        result = checker_fn(response, assertion.value)
+        if isinstance(result, bool):
+            return AssertionResult(assertion=assertion, passed=result, actual=response)
+        if isinstance(result, tuple) and len(result) == 2:
+            return AssertionResult(assertion=assertion, passed=result[0], actual=result[1])
+        if isinstance(result, AssertionResult):
+            return result
+        return AssertionResult(assertion=assertion, passed=bool(result), actual=response)
+    except Exception as e:
+        return AssertionResult(
+            assertion=assertion,
+            passed=False,
+            actual=None,
+            message=f"custom assertion error: {e}",
+        )
 
 
 def _cosine_similarity(a, b) -> float:

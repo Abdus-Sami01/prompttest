@@ -30,6 +30,9 @@ dev = [
 [project.scripts]
 prompttest = "prompttest.cli:main"
 
+[project.entry-points.pytest11]
+prompttest = "prompttest.pytest_plugin"
+
 [tool.setuptools.packages.find]
 include = ["prompttest*"]
 
