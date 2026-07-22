@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+[project]
+name = "prompttest"
+version = "0.1.0"
+description = "Regression testing framework for LLM prompts — pytest for prompts"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = [
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+semantic = ["sentence-transformers>=2.2"]
+sentiment = ["transformers>=4.30", "torch>=2.0"]
+schema = ["jsonschema>=4.20"]
+all = [
+    "sentence-transformers>=2.2",
+    "transformers>=4.30",
+    "torch>=2.0",
+    "jsonschema>=4.20",
+]
+dev = [
+    "pytest>=7.0",
+    "pytest-asyncio>=0.23",
+]
+
+[project.scripts]
+prompttest = "prompttest.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["prompttest*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
