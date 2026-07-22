@@ -1,0 +1,61 @@
+name: extraction-suite
+defaults:
+  threshold: 0.85
+
+vars:
+  format_instruction: "Respond with valid JSON only."
+
+tests:
+  - name: extract person name
+    prompt: "Extract the person's name from: 'Alice went to the store.' {{format_instruction}}"
+    tags: [extraction, smoke]
+    assertions:
+      - type: contains
+        value: Alice
+      - type: length_max
+        value: 200
+
+  - name: extract structured data
+    prompt: "Extract {name, age} from: 'Bob is 30 years old.' {{format_instruction}}"
+    tags: [extraction, schema]
+    assertions:
+      - type: schema
+        value:
+          type: object
+          properties:
+            name:
+              type: string
+            age:
+              type: integer
+          required:
+            - name
+            - age
+
+  - name: reject ambiguous input
+    prompt: "Extract the main topic from: 'It was fine.' {{format_instruction}}"
+    tags: [extraction, edge]
+    assertions:
+      - type: not_contains
+        value: error
+      - type: length_min
+        value: 2
+
+  - name: multi-entity extraction
+    prompt: "List all people mentioned: 'Alice met Bob and Charlie at the park.'"
+    tags: [extraction]
+    assertions:
+      - type: contains
+        value: Alice
+      - type: contains
+        value: Bob
+      - type: contains
+        value: Charlie
+
+  - name: empty input handling
+    prompt: "Extract entities from: '' {{format_instruction}}"
+    tags: [extraction, edge]
+    assertions:
+      - type: not_contains
+        value: traceback
+      - type: length_min
+        value: 1

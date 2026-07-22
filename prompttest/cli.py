@@ -4,9 +4,11 @@ import argparse
 import sys
 from pathlib import Path
 
+from prompttest.comparison import compare
 from prompttest.loader import load_suite, load_suites_from_dir
 from prompttest.reporter import report_json, report_junit, report_text
 from prompttest.runner import run_suite
+from prompttest.snapshot import load_snapshot, save_snapshot
 from prompttest.types import LLMCallable
 
 
@@ -47,6 +49,23 @@ def main(argv: list[str] | None = None) -> int:
         default=0.0,
         help="Fail if pass rate drops below this threshold (0.0-1.0)",
     )
+    parser.add_argument(
+        "--save-snapshot",
+        type=str,
+        default=None,
+        help="Save results as baseline snapshot to this path",
+    )
+    parser.add_argument(
+        "--diff",
+        type=str,
+        default=None,
+        help="Compare against a saved baseline snapshot",
+    )
+    parser.add_argument(
+        "--fail-on-regression",
+        action="store_true",
+        help="Return exit code 1 if regressions detected vs baseline",
+    )
 
     args = parser.parse_args(argv)
     llm_fn = _import_callable(args.llm)
@@ -70,12 +89,41 @@ def main(argv: list[str] | None = None) -> int:
         else:
             report_text(result, verbose=args.verbose)
 
+        if args.save_snapshot:
+            save_snapshot(result, args.save_snapshot)
+            print(f"  Snapshot saved: {args.save_snapshot}")
+
+        if args.diff:
+            baseline = load_snapshot(args.diff)
+            diff = compare(baseline, result)
+            _print_diff(diff)
+            if args.fail_on_regression and diff.has_regressions:
+                exit_code = 1
+
         if result.failed > 0 or result.errored > 0:
             exit_code = 1
         if args.fail_under > 0 and result.pass_rate < args.fail_under:
             exit_code = 1
 
     return exit_code
+
+
+def _print_diff(diff) -> None:
+    print(f"\n  Baseline: {diff.baseline_pass_rate:.1%} -> Current: {diff.current_pass_rate:.1%}")
+
+    if diff.regressions:
+        print(f"  REGRESSIONS ({len(diff.regressions)}):")
+        for r in diff.regressions:
+            print(f"    {r.test_name}: {r.was} -> {r.now}")
+
+    if diff.improvements:
+        print(f"  IMPROVEMENTS ({len(diff.improvements)}):")
+        for r in diff.improvements:
+            print(f"    {r.test_name}: {r.was} -> {r.now}")
+
+    if not diff.regressions and not diff.improvements:
+        print("  No changes detected.")
+    print()
 
 
 def _import_callable(dotted_path: str) -> LLMCallable:
