@@ -66,6 +66,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Return exit code 1 if regressions detected vs baseline",
     )
+    parser.add_argument(
+        "--parallel", "-j",
+        type=int,
+        default=1,
+        help="Number of parallel workers for test execution (default: 1)",
+    )
 
     args = parser.parse_args(argv)
     llm_fn = _import_callable(args.llm)
@@ -80,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
 
     exit_code = 0
     for suite_name, tests in all_suites:
-        result = run_suite(llm_fn, suite_name, tests, tags=args.tags)
+        result = run_suite(llm_fn, suite_name, tests, tags=args.tags, parallel=args.parallel)
 
         if args.format == "json":
             print(report_json(result))
